@@ -16,10 +16,19 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  security-gate:
+    name: Security Gate
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/workflow-security.yml
+
   # -------------------------------------------------------------------------
   # JOB 1: CHECK UPSTREAM VERSION
   # -------------------------------------------------------------------------
   check-upstream:
+    needs: [security-gate]
     runs-on: ubuntu-24.04
     permissions:
       contents: read # Required for checkout or API calls
@@ -122,6 +131,7 @@ jobs:
   # JOB 2: BUILD & RELEASE
   # -------------------------------------------------------------------------
   build:
+    needs: [security-gate]
     needs: check-upstream
     runs-on: ubuntu-24.04
     permissions:
@@ -267,6 +277,7 @@ jobs:
           cosign sign --yes "$IMAGE_URI"
 
   chart-release:
+    needs: [security-gate]
     needs: [ check-upstream, build ]
     if: |
       always() &&
