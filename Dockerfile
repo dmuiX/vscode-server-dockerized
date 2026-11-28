@@ -1,5 +1,5 @@
 # Builder stage: install dependencies, fetch binaries, prepare artifacts
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:26.04 AS builder
 
 ARG DEBUG=false
 ENV DEBUG=${DEBUG}
@@ -71,7 +71,7 @@ RUN retry() { \
 # -------------------------------------------------------------------------
 
 # Runtime stage: minimal image with only needed binaries and libs
-FROM ubuntu:24.04 AS runtime_stage
+FROM ubuntu:26.04 AS runtime_stage
 
 ARG GITHUB_REPOSITORY=unknown
 
