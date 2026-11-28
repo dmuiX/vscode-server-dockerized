@@ -10,7 +10,16 @@ permissions:
   contents: read
 
 jobs:
+  security-gate:
+    name: Security Gate
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/workflow-security.yml
+
   startup-guards:
+    needs: [security-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

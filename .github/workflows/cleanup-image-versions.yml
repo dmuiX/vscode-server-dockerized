@@ -13,7 +13,16 @@ on:
       - completed
 
 jobs:
+  security-gate:
+    name: Security Gate
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/workflow-security.yml
+
   cleanup:
+    needs: [security-gate]
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
