@@ -103,3 +103,15 @@ shellcheck -S warning entrypoint.sh
 ```
 
 Contribution guidance is in [AGENTS.md](AGENTS.md) and the [Copilot instructions](.github/copilot-instructions.md).
+
+
+## Supply-Chain Security & CI Scanning
+
+| Check | Trigger | Scope | Blocks CI? |
+| --- | --- | --- | --- |
+| **Dependabot Cooldown** | Automated PRs | 3-day cooldown (`cooldown.default-days: 3`) before opening PRs for new GitHub Actions and Docker updates | Preventive |
+| **zizmor** | PR & `push` to `main` (on `.github/workflows/**`), daily `03:17 UTC`, manual | `.github/workflows/**` (SHA pinning, template injection, permissions) + SARIF | Yes |
+| **osv-scanner** | PR & `push` to `main` (on `.github/workflows/**`), daily `03:17 UTC`, manual | `.github/workflows/*.yml` against OSV.dev + OpenSSF `MAL-*` + SARIF | Yes (`fail-on-vuln: true`) |
+| **Socket Security & GitGuardian** | Every PR & `push` to `main` | Supply-chain risk signals & secret leak detection | PR status check |
+
+> **Why `guarddog` and `trivy fs` are not used here:** Both target PyPI/npm package lockfiles (`requirements.txt`, `uv.lock`, `package-lock.json`). This container image repository has no Python or npm lockfiles; workflows are covered by `zizmor` + `osv-scanner`.
