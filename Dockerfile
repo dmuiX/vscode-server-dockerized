@@ -16,9 +16,10 @@ RUN if [ "$DEBUG" = "true" ]; then set -x ; fi && \
     apt-get autoremove --purge -y && \
     rm -rf /var/lib/apt/lists/*
 
-# Install Terraform (fetch latest version dynamically)
+# Install Terraform (fetch latest version from HashiCorp Checkpoint API to avoid GitHub API rate limits)
 RUN if [ "$DEBUG" = "true" ]; then set -x; fi && \
-    TERRAFORM_VERSION=$(curl -sSL https://api.github.com/repos/hashicorp/terraform/releases/latest | jq -r '.tag_name' | sed 's/^v//') && \
+    TERRAFORM_VERSION=$(curl -fsSL https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r '.current_version') && \
+    if ! grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$TERRAFORM_VERSION" >/dev/null; then echo "ERROR: Invalid Terraform version: $TERRAFORM_VERSION" >&2; exit 1; fi && \
     ARCH=$(dpkg --print-architecture) && \
     curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${ARCH}.zip" -o /tmp/terraform.zip && \
     unzip /tmp/terraform.zip -d /usr/local/bin && \
