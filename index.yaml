@@ -12,6 +12,16 @@ entries:
     - https://github.com/dmuiX/vscode-server-dockerized/releases/download/vscode-server-2026.12.1-shaece165e/vscode-server-2026.12.1-shaece165e.tgz
     version: 2026.12.1-shaece165e
   - apiVersion: v2
+    appVersion: 2026.12.01-9dfaf42
+    created: "2026-12-01T19:38:04.399833091Z"
+    description: A Helm chart to deploy vscode-server
+    digest: a9f5dac485f0c79465d6ce7091f90c96743a95835bd52e88241ec480a4fa15c2
+    name: vscode-server
+    type: application
+    urls:
+    - https://github.com/dmuiX/vscode-server-dockerized/releases/download/vscode-server-2026.12.1-sha9dfaf42/vscode-server-2026.12.1-sha9dfaf42.tgz
+    version: 2026.12.1-sha9dfaf42
+  - apiVersion: v2
     appVersion: 2026.11.28-d7885d3
     created: "2026-11-28T10:40:11.08360758Z"
     description: A Helm chart to deploy vscode-server
@@ -2391,4 +2401,4 @@ entries:
     urls:
     - https://github.com/dmuiX/vscode-server-dockerized/releases/download/vscode-server-2026.04.03-3d70aab/vscode-server-2026.04.03-3d70aab.tgz
     version: 2026.04.03-3d70aab
-generated: "2026-12-01T09:18:01.903675994Z"
+generated: "2026-12-01T19:38:04.403487627Z"
