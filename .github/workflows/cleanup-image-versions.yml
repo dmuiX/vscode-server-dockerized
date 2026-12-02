@@ -6,11 +6,19 @@ on:
       force:
         description: "Run cleanup even if latest digest is unchanged"
         required: false
-        default: "true"
+        type: boolean
+        default: true
   workflow_run:
     workflows: ["Docker Publish"]
     types:
       - completed
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   cleanup:
@@ -24,11 +32,6 @@ jobs:
       PACKAGE_NAME: vscode-server-dockerized
 
     steps:
-      - name: Install gh + jq
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gh jq
-
       - name: Check latest digest
         id: digest
         env:
@@ -74,10 +77,14 @@ jobs:
 
       - name: Compare digest cache
         id: compare
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FORCE_CLEANUP: ${{ inputs.force }}
+          NEW_DIGEST: ${{ steps.digest.outputs.digest }}
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.force }}" == "true" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FORCE_CLEANUP" == "true" ]]; then
             echo "Manual run -> forcing cleanup"
-            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -88,16 +95,16 @@ jobs:
           fi
 
           echo "Old: $OLD"
-          echo "New: ${{ steps.digest.outputs.digest }}"
+          echo "New: $NEW_DIGEST"
 
-          if [[ -z "${{ steps.digest.outputs.digest }}" ]]; then
+          if [[ -z "$NEW_DIGEST" ]]; then
             echo "No digest found -> skipping cleanup."
-            echo "changed=false" >> $GITHUB_OUTPUT
-          elif [[ "$OLD" == "${{ steps.digest.outputs.digest }}" ]]; then
-            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$OLD" == "$NEW_DIGEST" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            echo "${{ steps.digest.outputs.digest }}" > digest.txt
-            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "$NEW_DIGEST" > digest.txt
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Cleanup GHCR
