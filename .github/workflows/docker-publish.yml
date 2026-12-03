@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   schedule:
     - cron: "27 2 * * *"
   workflow_dispatch:
@@ -11,6 +14,9 @@ on:
 concurrency:
   group: docker-publish-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   REGISTRY: ghcr.io
@@ -63,14 +69,15 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Authenticate the chart release lookup.
+          IMAGE_NAME: ${{ steps.lowercase.outputs.image_name }}
         run: |
           echo "Checking latest VSCode Insiders commit..."
 
           # 1. Fetch latest commit hash for Insiders (canonicalized to linux-x64)
           UPSTREAM_COMMIT=$(curl -sf "https://update.code.visualstudio.com/api/commits/insider/linux-x64" | jq -r '.[0]')
 
-          if [ -z "$UPSTREAM_COMMIT" ] || [ "$UPSTREAM_COMMIT" == "null" ]; then
-            echo "::error::Could not fetch VSCode Insiders commit hash"
+          if ! grep -E '^[a-f0-9]{40}$' <<<"$UPSTREAM_COMMIT" >/dev/null; then
+            echo "::error::Invalid VSCode Insiders commit hash: $UPSTREAM_COMMIT"
             exit 1
           fi
 
@@ -90,7 +97,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
           # 2. Check if this version exists in YOUR registry
-          MY_IMAGE="${{ env.REGISTRY }}/${{ steps.lowercase.outputs.image_name }}"
+          MY_IMAGE="${REGISTRY}/${IMAGE_NAME}"
           echo "MY_IMAGE=$MY_IMAGE"
           echo "Checking tag: $VERSION"
 
@@ -124,14 +131,19 @@ jobs:
 
       - name: Job Summary
         if: always()
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          IMAGE_NAME: ${{ steps.lowercase.outputs.image_name }}
+          NEEDS_UPDATE: ${{ steps.check.outputs.needs_update }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
         run: |
           {
             echo "### Docker publish check"
             echo ""
-            echo "- Insiders commit: \`${{ steps.check.outputs.version }}\`"
-            echo "- Registry image: \`${{ env.REGISTRY }}/${{ steps.lowercase.outputs.image_name }}\`"
-            echo "- Needs update: \`${{ steps.check.outputs.needs_update }}\`"
-            echo "- Result: ${{ steps.check.outputs.summary }}"
+            echo "- Insiders commit: \`${VERSION}\`"
+            echo "- Registry image: \`${REGISTRY}/${IMAGE_NAME}\`"
+            echo "- Needs update: \`${NEEDS_UPDATE}\`"
+            echo "- Result: ${SUMMARY}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # -------------------------------------------------------------------------
@@ -155,6 +167,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Lint Dockerfile
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
@@ -301,14 +315,17 @@ jobs:
           fetch-depth: 0
 
       - name: Configure Git
+        env:
+          ACTOR: ${{ github.actor }}
         run: |
-          git config user.name "${{ github.actor }}"
-          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR}@users.noreply.github.com"
 
       - name: Update Chart version
+        env:
+          VERSION: ${{ needs.check-upstream.outputs.version }}
+          CHART_VERSION: ${{ needs.check-upstream.outputs.chart_version }}
         run: |
-          VERSION="${{ needs.check-upstream.outputs.version }}"
-          CHART_VERSION="${{ needs.check-upstream.outputs.chart_version }}"
           # Chart version must be SemVer; appVersion must retain the published image tag.
           sed -i "s/^version:.*/version: \"$CHART_VERSION\"/" charts/Chart.yaml
           sed -i "s/^appVersion:.*/appVersion: \"$VERSION\"/" charts/Chart.yaml
@@ -341,11 +358,16 @@ jobs:
 
       - name: Job Summary
         if: always()
+        env:
+          CHART_VERSION: ${{ needs.check-upstream.outputs.chart_version }}
+          CHANGED_CHARTS: ${{ steps.chart-releaser.outputs.changed_charts }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
           {
             echo "### Helm Chart Release"
             echo ""
-            echo "- Chart version: \`${{ needs.check-upstream.outputs.chart_version }}\`"
-            echo "- Changed charts: \`${{ steps.chart-releaser.outputs.changed_charts }}\`"
-            echo "- Pages URL: \`https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/\`"
+            echo "- Chart version: \`$CHART_VERSION\`"
+            echo "- Changed charts: \`$CHANGED_CHARTS\`"
+            echo "- Pages URL: \`https://${REPO_OWNER}.github.io/${REPO_NAME}/\`"
           } >> "$GITHUB_STEP_SUMMARY"
