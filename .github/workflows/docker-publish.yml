@@ -64,14 +64,15 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Authenticate the chart release lookup.
+          IMAGE_NAME: ${{ steps.lowercase.outputs.image_name }}
         run: |
           echo "Checking latest VSCode Insiders commit..."
 
           # 1. Fetch latest commit hash for Insiders (canonicalized to linux-x64)
           UPSTREAM_COMMIT=$(curl -sf "https://update.code.visualstudio.com/api/commits/insider/linux-x64" | jq -r '.[0]')
 
-          if [ -z "$UPSTREAM_COMMIT" ] || [ "$UPSTREAM_COMMIT" == "null" ]; then
-            echo "::error::Could not fetch VSCode Insiders commit hash"
+          if ! grep -E '^[a-f0-9]{40}$' <<<"$UPSTREAM_COMMIT" >/dev/null; then
+            echo "::error::Invalid VSCode Insiders commit hash: $UPSTREAM_COMMIT"
             exit 1
           fi
 
@@ -89,7 +90,7 @@ jobs:
           echo "chart_version=$CHART_VERSION" >> $GITHUB_OUTPUT
 
           # 2. Check if this version exists in YOUR registry
-          MY_IMAGE="${{ env.REGISTRY }}/${{ steps.lowercase.outputs.image_name }}"
+          MY_IMAGE="${REGISTRY}/${IMAGE_NAME}"
           echo "MY_IMAGE=$MY_IMAGE"
           echo "Checking tag: $VERSION"
 
@@ -123,14 +124,19 @@ jobs:
 
       - name: Job Summary
         if: always()
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          IMAGE_NAME: ${{ steps.lowercase.outputs.image_name }}
+          NEEDS_UPDATE: ${{ steps.check.outputs.needs_update }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
         run: |
           {
             echo "### Docker publish check"
             echo ""
-            echo "- Insiders commit: \`${{ steps.check.outputs.version }}\`"
-            echo "- Registry image: \`${{ env.REGISTRY }}/${{ steps.lowercase.outputs.image_name }}\`"
-            echo "- Needs update: \`${{ steps.check.outputs.needs_update }}\`"
-            echo "- Result: ${{ steps.check.outputs.summary }}"
+            echo "- Insiders commit: \`${VERSION}\`"
+            echo "- Registry image: \`${REGISTRY}/${IMAGE_NAME}\`"
+            echo "- Needs update: \`${NEEDS_UPDATE}\`"
+            echo "- Result: ${SUMMARY}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # -------------------------------------------------------------------------
