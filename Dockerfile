@@ -21,9 +21,12 @@ RUN if [ "$DEBUG" = "true" ]; then set -x; fi && \
     TERRAFORM_VERSION=$(curl -fsSL https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r '.current_version') && \
     if ! grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$TERRAFORM_VERSION" >/dev/null; then echo "ERROR: Invalid Terraform version: $TERRAFORM_VERSION" >&2; exit 1; fi && \
     ARCH=$(dpkg --print-architecture) && \
-    curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${ARCH}.zip" -o /tmp/terraform.zip && \
-    unzip /tmp/terraform.zip -d /usr/local/bin && \
-    rm /tmp/terraform.zip && \
+    TF_ZIP="terraform_${TERRAFORM_VERSION}_linux_${ARCH}.zip" && \
+    curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/${TF_ZIP}" -o "/tmp/${TF_ZIP}" && \
+    curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS" -o /tmp/terraform.sha256sums && \
+    (cd /tmp && grep -E "  ${TF_ZIP}\$" terraform.sha256sums | sha256sum -c -) && \
+    unzip "/tmp/${TF_ZIP}" -d /usr/local/bin && \
+    rm "/tmp/${TF_ZIP}" /tmp/terraform.sha256sums && \
     chmod +x /usr/local/bin/terraform
 
 # Setup VSCode Insiders
