@@ -48,7 +48,7 @@ RUN retry() { \
     esac && \
     echo "Detected architecture: \"$ARCH\"" && \
     COMMIT_HASH=${UPSTREAM_VERSION:-$(retry curl -fsSL "https://update.code.visualstudio.com/api/commits/insider/${TARGET_API}" | jq -r '.[0]')} && \
-    if ! printf '%s\n' "$COMMIT_HASH" | grep -Eq '^[a-f0-9]{40}$'; then echo "ERROR: Invalid VSCode Insiders commit" >&2; exit 1; fi && \
+    if ! grep -E '^[a-f0-9]{40}$' <<<"$COMMIT_HASH" >/dev/null; then echo "ERROR: Invalid VSCode Insiders commit" >&2; exit 1; fi && \
     echo "Fetching VSCode Insiders commit \"$COMMIT_HASH\"" && \
     retry curl -fsSL "https://update.code.visualstudio.com/commit:$COMMIT_HASH/${TARGET_DL}/insider" -o /tmp/vscode-cli.tar.gz && \
     tar xzf /tmp/vscode-cli.tar.gz -C /opt && \

@@ -10,6 +10,8 @@ image:
   repository: ghcr.io/dmuix/vscode-server-dockerized
   # This sets the pull policy for images.
   pullPolicy: IfNotPresent
+  # Preferred: pin an immutable image digest (e.g. "sha256:...").
+  digest: ""
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
 

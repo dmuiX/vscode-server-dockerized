@@ -1,6 +1,12 @@
 .git
+.github
 .env
 .env.*
+charts
+docs
+tests
+piolium
+*.md
 sudo-password
 test-password.txt
 **/__pycache__
