@@ -27,7 +27,12 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: ./.github/workflows/workflow-security.yml
+    uses: dmuiX/k3s-on-omv-infra/.github/workflows/workflow-security.yml@d1d017217519574122841efd0af5044b03b9f91b
+    with:
+      allow-no-lockfiles: true
+      upload-sarif: true
+      zizmor-advanced-security: true
+      enable-image-sbom-scan: false
 
   cleanup:
     needs: [security-gate]
@@ -50,7 +55,7 @@ jobs:
           set -euo pipefail
 
           API_BASE="/users/$OWNER"
-          OWNER_TYPE=$(gh api /users/$OWNER --jq '.type')
+          OWNER_TYPE=$(gh api "/users/$OWNER" --jq '.type')
           [[ "$OWNER_TYPE" == "Organization" ]] && API_BASE="/orgs/$OWNER"
 
           DIGEST=$(
@@ -70,11 +75,11 @@ jobs:
 
           if [[ -z "$DIGEST" ]]; then
             echo "No latest tag found for digest cache."
-            echo "digest=" >> $GITHUB_OUTPUT
+            echo "digest=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "digest=$DIGEST" >> $GITHUB_OUTPUT
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
       - name: Restore digest cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -128,7 +133,7 @@ jobs:
           ########################################
           # Detect owner type
           ########################################
-          OWNER_TYPE=$(gh api /users/$OWNER --jq '.type')
+          OWNER_TYPE=$(gh api "/users/$OWNER" --jq '.type')
 
           if [[ "$OWNER_TYPE" == "Organization" ]]; then
             API_BASE="/orgs/$OWNER"

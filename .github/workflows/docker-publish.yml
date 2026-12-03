@@ -28,7 +28,12 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: ./.github/workflows/workflow-security.yml
+    uses: dmuiX/k3s-on-omv-infra/.github/workflows/workflow-security.yml@d1d017217519574122841efd0af5044b03b9f91b
+    with:
+      allow-no-lockfiles: true
+      upload-sarif: true
+      zizmor-advanced-security: true
+      enable-image-sbom-scan: false
 
   # -------------------------------------------------------------------------
   # JOB 1: CHECK UPSTREAM VERSION
@@ -52,7 +57,7 @@ jobs:
       - name: Lowercase Image Name
         id: lowercase
         run: |
-          echo "image_name=${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
+          echo "image_name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - name: Login to Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -84,10 +89,12 @@ jobs:
           CHART_VERSION="${CALVER//.0/.}-sha${SHORT_COMMIT}"
 
           echo "Latest VSCode Insiders commit: $UPSTREAM_COMMIT"
-          echo "commit=$UPSTREAM_COMMIT" >> $GITHUB_OUTPUT
-          echo "calver=$CALVER" >> $GITHUB_OUTPUT
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "chart_version=$CHART_VERSION" >> $GITHUB_OUTPUT
+          {
+            echo "commit=$UPSTREAM_COMMIT"
+            echo "calver=$CALVER"
+            echo "version=$VERSION"
+            echo "chart_version=$CHART_VERSION"
+          } >> "$GITHUB_OUTPUT"
 
           # 2. Check if this version exists in YOUR registry
           MY_IMAGE="${REGISTRY}/${IMAGE_NAME}"
@@ -95,7 +102,7 @@ jobs:
           echo "Checking tag: $VERSION"
 
           retry_manifest() {
-            for i in {1..3}; do
+            for _ in {1..3}; do
               docker manifest inspect "$1" > /dev/null 2>&1 && return 0
               sleep 5
             done
@@ -104,22 +111,22 @@ jobs:
 
           if retry_manifest "$MY_IMAGE:$VERSION"; then
             echo "Image exists."
-            echo "needs_update=false" >> $GITHUB_OUTPUT
-            echo "summary=Image tag already exists in registry -> skip build" >> $GITHUB_OUTPUT
+            echo "needs_update=false" >> "$GITHUB_OUTPUT"
+            echo "summary=Image tag already exists in registry -> skip build" >> "$GITHUB_OUTPUT"
           else
             docker manifest inspect "$MY_IMAGE:$VERSION" || echo "inspect failed"
             echo "Update required."
-            echo "needs_update=true" >> $GITHUB_OUTPUT
-            echo "summary=New Insiders commit not found in registry -> build" >> $GITHUB_OUTPUT
+            echo "needs_update=true" >> "$GITHUB_OUTPUT"
+            echo "summary=New Insiders commit not found in registry -> build" >> "$GITHUB_OUTPUT"
           fi
 
           # 3. Check if helm chart GitHub release for this version exists
           if gh release view "vscode-server-$CHART_VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "Helm chart release already exists."
-            echo "needs_chart=false" >> $GITHUB_OUTPUT
+            echo "needs_chart=false" >> "$GITHUB_OUTPUT"
           else
             echo "Helm chart release not found -> release needed."
-            echo "needs_chart=true" >> $GITHUB_OUTPUT
+            echo "needs_chart=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Job Summary
