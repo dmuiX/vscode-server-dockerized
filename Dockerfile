@@ -19,12 +19,14 @@ RUN if [ "$DEBUG" = "true" ]; then set -x ; fi && \
 # Install Terraform (fetch latest version from HashiCorp Checkpoint API to avoid GitHub API rate limits)
 RUN if [ "$DEBUG" = "true" ]; then set -x; fi && \
     TERRAFORM_VERSION=$(curl -fsSL https://checkpoint-api.hashicorp.com/v1/check/terraform | jq -r '.current_version') && \
-    if ! grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$TERRAFORM_VERSION" >/dev/null; then echo "ERROR: Invalid Terraform version: $TERRAFORM_VERSION" >&2; exit 1; fi && \
+    if ! printf '%s\n' "$TERRAFORM_VERSION" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' >/dev/null; then echo "ERROR: Invalid Terraform version: $TERRAFORM_VERSION" >&2; exit 1; fi && \
     ARCH=$(dpkg --print-architecture) && \
     TF_ZIP="terraform_${TERRAFORM_VERSION}_linux_${ARCH}.zip" && \
     curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/${TF_ZIP}" -o "/tmp/${TF_ZIP}" && \
     curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS" -o /tmp/terraform.sha256sums && \
-    (cd /tmp && grep -E "  ${TF_ZIP}\$" terraform.sha256sums | sha256sum -c -) && \
+    TF_SHA256=$(awk -v f="${TF_ZIP}" '$2 == f {print $1}' /tmp/terraform.sha256sums) && \
+    test -n "$TF_SHA256" && \
+    printf '%s  /tmp/%s\n' "$TF_SHA256" "$TF_ZIP" | sha256sum -c - && \
     unzip "/tmp/${TF_ZIP}" -d /usr/local/bin && \
     rm "/tmp/${TF_ZIP}" /tmp/terraform.sha256sums && \
     chmod +x /usr/local/bin/terraform
@@ -51,7 +53,7 @@ RUN retry() { \
     esac && \
     echo "Detected architecture: \"$ARCH\"" && \
     COMMIT_HASH=${UPSTREAM_VERSION:-$(retry curl -fsSL "https://update.code.visualstudio.com/api/commits/insider/${TARGET_API}" | jq -r '.[0]')} && \
-    if ! grep -E '^[a-f0-9]{40}$' <<<"$COMMIT_HASH" >/dev/null; then echo "ERROR: Invalid VSCode Insiders commit" >&2; exit 1; fi && \
+    if ! printf '%s\n' "$COMMIT_HASH" | grep -E '^[a-f0-9]{40}$' >/dev/null; then echo "ERROR: Invalid VSCode Insiders commit" >&2; exit 1; fi && \
     echo "Fetching VSCode Insiders commit \"$COMMIT_HASH\"" && \
     retry curl -fsSL "https://update.code.visualstudio.com/commit:$COMMIT_HASH/${TARGET_DL}/insider" -o /tmp/vscode-cli.tar.gz && \
     tar xzf /tmp/vscode-cli.tar.gz -C /opt && \
