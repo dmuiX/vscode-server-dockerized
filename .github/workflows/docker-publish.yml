@@ -231,10 +231,10 @@ jobs:
       - name: Test Container
         run: |
           docker run -d --name testcontainer \
-            -v ${{ github.workspace }}/test-password.txt:/run/secrets/user_password:ro \
+            -v "${GITHUB_WORKSPACE}/test-password.txt:/run/secrets/user_password:ro" \
             -e USER_PASSWORD_FILE=/run/secrets/user_password \
             -e DEBUG=true \
-            "${{ env.TEST_TAG }}"
+            "${TEST_TAG}"
 
           for i in {1..30}; do
             HEALTH=$(docker inspect --format='{{json .State.Health.Status}}' testcontainer)
@@ -291,7 +291,7 @@ jobs:
         env:
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
         run: |
-          IMAGE_URI="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${DIGEST}"
+          IMAGE_URI="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
           cosign sign --yes "$IMAGE_URI"
 
   chart-release:
@@ -311,6 +311,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Configure Git
         env:
@@ -321,6 +322,7 @@ jobs:
 
       - name: Update Chart version
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.check-upstream.outputs.version }}
           CHART_VERSION: ${{ needs.check-upstream.outputs.chart_version }}
         run: |
@@ -329,8 +331,8 @@ jobs:
           sed -i "s/^appVersion:.*/appVersion: \"$VERSION\"/" charts/Chart.yaml
           git add charts/Chart.yaml
           git diff --staged --quiet || git commit -m "chore(helm): update chart to $CHART_VERSION"
-          git pull --rebase origin main
-          git push
+          git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
 
       - name: Run chart-releaser
         id: chart-releaser
@@ -343,15 +345,17 @@ jobs:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
 
       - name: Sync README to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git fetch origin gh-pages
+          git fetch "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages:gh-pages
           git checkout gh-pages
           git checkout main -- charts/README.md
           mv charts/README.md README.md
           rm -rf charts
           git add README.md
           git diff --staged --quiet || git commit -m "docs: sync README from main"
-          git push origin gh-pages
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
           git checkout main
 
       - name: Job Summary
@@ -369,3 +373,12 @@ jobs:
             echo "- Changed charts: \`$CHANGED_CHARTS\`"
             echo "- Pages URL: \`https://${REPO_OWNER}.github.io/${REPO_NAME}/\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup-images:
+    needs: [security-gate, build]
+    permissions:
+      packages: write
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/cleanup-image-versions.yml
