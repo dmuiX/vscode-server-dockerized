@@ -7,8 +7,8 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
-  schedule:
-    - cron: "27 2 * * *"
+  #schedule:
+  #  - cron: "27 2 * * *"
   workflow_dispatch:
 
 concurrency:
